@@ -249,6 +249,8 @@ main.py                       # scripted 12-order demo (run with PYTHONPATH=src)
 src/orderbook/order_book.py   # OrderBook, Order, Trade, AddResult, Side
 src/account/account.py        # empty
 pyproject.toml                # project "order-book", ruff config, Python ≥3.14
+uv.lock                       # pinned dependency versions (committed)
+.python-version               # 3.14, read by uv
 ```
 
 **Target**
@@ -271,8 +273,17 @@ src/tlonx/
 ├── gateway/          # asyncio order entry, multicast data     → may import core, journal
 └── sim/              # kernel, agents, Hawkes, metrics         → may import core
 native/               # Rust or C hot path, behind the same Protocol as core/book.py
-tests/  SPEC.md  docs/adr/  docs/reviews/  experiments/
+tests/
+docs/adr/  docs/reviews/  docs/predictions.md
+experiments/
+.github/workflows/ci.yml   # ruff, mypy --strict, lint-imports, pytest
+pyproject.toml        # metadata, build backend, tool config (ruff, mypy, import-linter)
+uv.lock               # exact resolved versions; committed, never hand-edited
+.python-version       # pins 3.14 for uv
+SPEC.md  README.md  .gitignore
 ```
+
+`uv.lock` is committed because TlönX is an application. Every checkout, every CI run, and every experiment reproduction then resolves to exactly the same dependency versions, which "reproduced bit for bit" depends on. CI runs `uv sync --locked`, so the build fails if the lockfile is stale relative to `pyproject.toml`. Never commit `.venv/`.
 
 Rules, enforced in CI with `import-linter`:
 
