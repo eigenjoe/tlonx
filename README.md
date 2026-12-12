@@ -101,7 +101,7 @@ These apply to every phase. They develop taste and judgement more than any singl
 
 **Goal:** A real package, a test harness, and fixes for every known issue above, before any new feature.
 
-- [ ] 0.1 Package as `src/tlonx/` with a build backend so `uv run main.py` works without `PYTHONPATH`. Move the book into `src/tlonx/core/book.py` (see [Project layout](#project-layout)). Rename the project and write a real description.
+- [ ] 0.1 Package as `src/tlonx/` with a build backend so `uv run main.py` works without `PYTHONPATH`. Move the book into `src/tlonx/core/book.py` (see [Project layout](#project-layout)). Rename the project to `tlonx` and write a real description. Add a `[project.scripts]` entry point, `tlonx = "tlonx.cli:main"`, that runs the demo, so `uv run tlonx` replaces `main.py`. Later phases add `tlonx-exp` and `tlonx-gateway` the same way.
 - [ ] 0.2 `mypy --strict`, `ruff check`, `ruff format --check`, `lint-imports`, and `pytest` in GitHub Actions. The build fails on any warning.
 - [ ] 0.2a **ADR 001: core/shell layout.** Compare a flat package with the core/shell split, record the decision, and say what would reverse it, for example `core/` needing I/O. Encode the dependency rules as `import-linter` contracts, and prove they work by adding an `import time` to `core/` on a branch and watching CI fail.
 - [ ] 0.3 **Turn the demo into a golden test** so the twelve scripted orders and their fills are asserted, not printed.
@@ -283,7 +283,9 @@ uv.lock               # exact resolved versions; committed, never hand-edited
 SPEC.md  README.md  .gitignore
 ```
 
-`uv.lock` is committed because TlönX is an application. Every checkout, every CI run, and every experiment reproduction then resolves to exactly the same dependency versions, which "reproduced bit for bit" depends on. CI runs `uv sync --locked`, so the build fails if the lockfile is stale relative to `pyproject.toml`. Never commit `.venv/`.
+**An application with a library-shaped core.** TlönX is an application: it is the end of the dependency chain, something you run rather than something other projects install. You run it through the commands in `[project.scripts]`, such as `tlonx-exp` and later `tlonx-gateway`. `core/` is still designed like a library: a small, typed public API, minimal dependencies, and no knowledge of its callers. It has several consumers inside this repo: the gateway, the simulator, the ITCH rebuild, the tests, and the native port's differential fuzzer. It is **not** published or split into its own package, because there are no outside consumers to justify versioning and compatibility promises. Split it only when a real second consumer appears, and write an ADR when you do. Because it is an application, `pyproject.toml` may pin dependency versions tightly. A library would declare loose ranges so it stays compatible with its users.
+
+**`uv.lock` is committed**, as uv recommends for every project, library or application. It pins the development, CI, and experiment environment to exactly the same dependency versions, which "reproduced bit for bit" depends on. (People who install a library ignore its lockfile and resolve versions from `pyproject.toml`, so committing it never constrains anyone downstream.) CI runs `uv sync --locked`, so the build fails if the lockfile is stale relative to `pyproject.toml`. Never commit `.venv/`.
 
 Rules, enforced in CI with `import-linter`:
 
