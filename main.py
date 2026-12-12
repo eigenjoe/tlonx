@@ -1,4 +1,4 @@
-from src.order_book import OrderBook, Side
+from orderbook.order_book import OrderBook, Side
 
 # MOCK_ORDERS: list[tuple[str, int, int]]
 #   (side, quantity, price_in_cents), in arrival order
@@ -36,7 +36,8 @@ def main():
 
         print(
             f"#{i:>2} {side:<4} {qty:>3} @ {price / 100:.2f} -> "
-            f"fills: {(fills or 'none')} | bid {dollars(book.best_bid())} - ask {dollars(book.best_ask())}"
+            f"fills: {(fills or 'none')} | "
+            f"bid {dollars(book.best_bid())} - ask {dollars(book.best_ask())}"
         )
     print("""****************************************************************""")
     print("Fills of the Trading Session: ")
