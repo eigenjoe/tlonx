@@ -101,8 +101,9 @@ These apply to every phase. They develop taste and judgement more than any singl
 
 **Goal:** A real package, a test harness, and fixes for every known issue above, before any new feature.
 
-- [ ] 0.1 Package as `src/tlonx/` with a build backend so `uv run main.py` works without `PYTHONPATH`. Rename the project and write a real description.
-- [ ] 0.2 `mypy --strict`, `ruff check`, `ruff format --check`, and `pytest` in GitHub Actions. The build fails on any warning.
+- [ ] 0.1 Package as `src/tlonx/` with a build backend so `uv run main.py` works without `PYTHONPATH`. Move the book into `src/tlonx/core/book.py` (see [Project layout](#project-layout)). Rename the project and write a real description.
+- [ ] 0.2 `mypy --strict`, `ruff check`, `ruff format --check`, `lint-imports`, and `pytest` in GitHub Actions. The build fails on any warning.
+- [ ] 0.2a **ADR 001: core/shell layout.** Compare a flat package with the core/shell split, record the decision, and say what would reverse it, for example `core/` needing I/O. Encode the dependency rules as `import-linter` contracts, and prove they work by adding an `import time` to `core/` on a branch and watching CI fail.
 - [ ] 0.3 **Turn the demo into a golden test** so the twelve scripted orders and their fills are asserted, not printed.
 - [ ] 0.4 Write a **naive reference book**: a sorted list scanned in full on every operation, about 60 lines, obviously correct, and slow. It is the oracle for everything that follows.
 - [ ] 0.5 Fix issues 1–8. Replace UUIDs with a sequencer-assigned `OrderId = NewType("OrderId", int)`. Separate `_remove_filled` from `cancel`. Make queries pure.
@@ -222,6 +223,7 @@ These apply to every phase. They develop taste and judgement more than any singl
 ### Definition of done
 
 - [ ] Every gate above has passed, with evidence linked from this README
+- [ ] `import-linter` contracts pass: the core is pure and every dependency points inward
 - [ ] `SPEC.md` contains the invariants, hand proofs, and one machine-checked result
 - [ ] One full ITCH trading day is rebuilt exactly
 - [ ] Benchmarks are published for both the Python book and the compiled book, next to your predictions
@@ -251,20 +253,30 @@ pyproject.toml                # project "order-book", ruff config, Python ≥3.1
 
 **Target**
 
+The layout follows the project's thesis: a **pure, deterministic core** surrounded by a **shell** that does all the I/O. Dependencies point inward only.
+
 ```
 src/tlonx/
-├── types.py        # NewTypes, enums, events, reports
-├── book.py         # OrderBook, price levels
-├── reference.py    # naive oracle book for differential testing
-├── engine.py       # Exchange, step(), routing
-├── account.py      # accounts, positions, P&L
-├── risk.py         # pre-trade checks
-├── journal.py      # WAL, snapshots, replay
-├── marketdata.py   # L1/L2/L3, trade tape
-├── auction.py      # call auction, trading phases
-├── itch/           # ITCH 5.0 parser and book rebuild
-├── gateway/        # asyncio order entry, multicast market data
-└── sim/            # kernel, agents, Hawkes, metrics
-native/             # Rust or C hot path
+├── core/             # pure: no I/O, no clock, no randomness; imports nothing outside core/
+│   ├── types.py      # NewTypes, enums, events, reports
+│   ├── book.py       # OrderBook, price levels
+│   ├── reference.py  # naive oracle book for differential testing
+│   ├── engine.py     # Exchange, step(), routing
+│   ├── account.py    # accounts, positions, P&L
+│   ├── risk.py       # pre-trade checks
+│   ├── auction.py    # call auction, trading phases
+│   └── marketdata.py # L1/L2/L3, trade tape (derived purely from reports)
+├── journal/          # WAL, snapshots, replay                  → may import core
+├── itch/             # ITCH 5.0 parser and book rebuild        → may import core
+├── gateway/          # asyncio order entry, multicast data     → may import core, journal
+└── sim/              # kernel, agents, Hawkes, metrics         → may import core
+native/               # Rust or C hot path, behind the same Protocol as core/book.py
 tests/  SPEC.md  docs/adr/  docs/reviews/  experiments/
 ```
+
+Rules, enforced in CI with `import-linter`:
+
+1. `core` imports nothing from `journal`, `itch`, `gateway`, or `sim`.
+2. `core` never imports `time`, `datetime`, `random`, `uuid`, `os`, `socket`, `asyncio`, or `threading`. Time and randomness enter only as fields on events.
+3. Shell packages don't import each other, except `gateway → journal`.
+4. `core/` stays flat. Add a subpackage only when a module outgrows one file or two modules need to be independent, and write an ADR when you do.
